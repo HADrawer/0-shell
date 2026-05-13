@@ -36,6 +36,9 @@ fn main() {
             "ls" => command_ls(args),
             "cat" => command_cat(args),
             "mkdir" => command_mkdir(args),
+            "cp" => command_cp(args),
+            "mv" => command_mv(args),
+            "rm" => command_rm(args),
             "exit" => break,
             _ => println!("Command '{}' not found", command),
         }
@@ -154,6 +157,106 @@ fn command_mkdir(args: &[&str]) {
     for &dir_path in args {
         if let Err(error) = fs::create_dir(dir_path) {
             eprintln!("mkdir: {}: {}", dir_path, error);
+        }
+    }
+}
+
+
+fn command_cp(args: &[&str]) {
+    if args.len() < 2 {
+        eprintln!("cp: missing file operand");
+        return;
+    }
+
+    if args.len() > 2 {
+        eprintln!("cp: too many arguments");
+        return;
+    }
+
+    let source = args[0];
+    let destination = args[1];
+
+    if let Err(error) = fs::copy(source, destination) {
+        eprintln!("cp: cannot copy '{}' to '{}': {}", source, destination, error);
+    }
+}
+
+
+fn command_mv(args: &[&str]) {
+    if args.len() < 2 {
+        eprintln!("mv: missing file operand");
+        return;
+    }
+
+    if args.len() > 2 {
+        eprintln!("mv: too many arguments");
+        return;
+    }
+
+    let source = args[0];
+    let destination = args[1];
+
+    if let Err(error) = fs::rename(source, destination) {
+        eprintln!("mv: cannot move '{}' to '{}': {}", source, destination, error);
+    }
+}
+
+
+
+fn command_rm(args: &[&str]) {
+    if args.is_empty() {
+        eprintln!("rm: missing operand");
+        return;
+    }
+
+    let mut recursive = false;
+    let mut targets: Vec<&str> = Vec::new();
+
+    for &arg in args {
+        if arg.starts_with('-') {
+            if arg == "-" {
+                eprintln!("rm: invalid option '-'");
+                return;
+            }
+
+            for flag in arg[1..].chars() {
+                match flag {
+                    'r' => recursive = true,
+                    _ => {
+                        eprintln!("rm: invalid option -- '{}'", flag);
+                        return;
+                    }
+                }
+            }
+        } else {
+            targets.push(arg);
+        }
+    }
+
+    if targets.is_empty() {
+        eprintln!("rm: missing operand");
+        return;
+    }
+
+    for target in targets {
+        let metadata = match fs::metadata(target) {
+            Ok(metadata) => metadata,
+            Err(error) => {
+                eprintln!("rm: cannot remove '{}': {}", target, error);
+                continue;
+            }
+        };
+
+        if metadata.is_dir() {
+            if recursive {
+                if let Err(error) = fs::remove_dir_all(target) {
+                    eprintln!("rm: cannot remove '{}': {}", target, error);
+                }
+            } else {
+                eprintln!("rm: cannot remove '{}': Is a directory", target);
+            }
+        } else if let Err(error) = fs::remove_file(target) {
+            eprintln!("rm: cannot remove '{}': {}", target, error);
         }
     }
 }
